@@ -1,0 +1,74 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build & Publish Release Archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Cache package manager stores
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.bun/install/cache
+            ~/.npm
+          key: ${{ runner.os }}-deps-${{ hashFiles('bun.lock', 'package-lock.json', 'package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-deps-
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --prefer-offline --no-audit --no-fund
+          elif [ -f bun.lock ]; then
+            bun install --frozen-lockfile
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: TypeScript typecheck & tests
+        run: |
+          npm run lint
+          npm test
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Package release archive
+        run: |
+          mkdir -p release-bundle
+          cp -r dist release-bundle/dist
+          cp server.ts package.json .env.example release-bundle/
+          tar -czf muse-tuber-${{ github.ref_name }}.tar.gz -C release-bundle .
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: muse-tuber-${{ github.ref_name }}.tar.gz
+          generate_release_notes: true

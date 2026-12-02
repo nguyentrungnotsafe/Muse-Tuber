@@ -1,0 +1,6 @@
+{
+  "name": "Muse Tuber",
+  "description": "Ứng dụng phát video YouTube, tệp cá nhân ngoại tuyến và ghi chú theo thời gian.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
